@@ -1,0 +1,174 @@
+package com.smart.mail.v2.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.smart.mail.domain.EmailResponse;
+import com.smart.mail.domain.SmartMailRequest;
+import com.smart.mail.service.SmartMailService;
+import com.smart.mail.service.exceptionhandling.GeminiResponseException;
+import com.smart.mail.v2.domain.SavedEmail;
+import com.smart.mail.v2.repository.SavedEmailRepository;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class SavedEmailControllerTest {
+
+	private static final String VALID_REQUEST = """
+			{
+			  "senderName": "Asha",
+			  "receiverName": "Ravi",
+			  "subject": "Leave request",
+			  "context": "Two days off next week",
+			  "tone": "Formal"
+			}
+			""";
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private SavedEmailRepository savedEmailRepository;
+
+	@MockitoBean
+	private SmartMailService smartMailService;
+
+	@BeforeEach
+	void clearSavedEmails() {
+		savedEmailRepository.deleteAll();
+	}
+
+	@Test
+	void savesAndReturnsGeneratedEmail() throws Exception {
+		when(smartMailService.generateEmail(any())).thenReturn(email("Request for Leave", "Dear Ravi, ..."));
+
+		ResultActions response = send(VALID_REQUEST).andExpect(status().isOk());
+
+		assertThat(savedEmailRepository.findAll()).hasSize(1);
+		SavedEmail saved = savedEmailRepository.findAll().get(0);
+		assertThat(saved.getSubject()).isEqualTo("Request for Leave");
+		assertThat(saved.getBody()).isEqualTo("Dear Ravi, ...");
+		assertThat(saved.getTone()).isEqualTo("Formal");
+		assertThat(saved.getCreatedAt()).isNotNull();
+
+		response.andExpect(jsonPath("$.id").value(saved.getId()))
+				.andExpect(jsonPath("$.subject").value("Request for Leave"))
+				.andExpect(jsonPath("$.body").value("Dear Ravi, ..."))
+				.andExpect(jsonPath("$.tone").value("Formal"))
+				.andExpect(jsonPath("$.createdAt").isNotEmpty());
+	}
+
+	@Test
+	void passesAllRequestFieldsToV1Service() throws Exception {
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", "Body"));
+
+		send(VALID_REQUEST).andExpect(status().isOk());
+
+		SmartMailRequest request = requestSentToV1();
+		assertThat(request.getSenderName()).isEqualTo("Asha");
+		assertThat(request.getReceiverName()).isEqualTo("Ravi");
+		assertThat(request.getSubject()).isEqualTo("Leave request");
+		assertThat(request.getContext()).isEqualTo("Two days off next week");
+		assertThat(request.getTone()).isEqualTo("Formal");
+	}
+
+	@Test
+	void sendsMissingOptionalFieldsAsEmptyText() throws Exception {
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", "Body"));
+
+		send("""
+				{"senderName": "Asha", "receiverName": "Ravi", "context": "Two days off"}
+				""").andExpect(status().isOk());
+
+		SmartMailRequest request = requestSentToV1();
+		assertThat(request.getSubject()).isEmpty();
+		assertThat(request.getTone()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"{\"receiverName\": \"Ravi\", \"context\": \"Two days off\"}",
+			"{\"senderName\": \"Asha\", \"context\": \"Two days off\"}",
+			"{\"senderName\": \"Asha\", \"receiverName\": \"Ravi\"}",
+			"{\"senderName\": \" \", \"receiverName\": \"Ravi\", \"context\": \"Two days off\"}" })
+	void rejectsMissingRequiredField(String request) throws Exception {
+		send(request).andExpect(status().isBadRequest());
+
+		verifyNoInteractions(smartMailService);
+		assertNothingSaved();
+	}
+
+	@Test
+	void returnsBadGatewayWhenGeminiFails() throws Exception {
+		when(smartMailService.generateEmail(any())).thenThrow(new GeminiResponseException("Gemini failed"));
+
+		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		assertNothingSaved();
+	}
+
+	@Test
+	void returnsBadGatewayWhenV1ThrowsRuntimeException() throws Exception {
+		when(smartMailService.generateEmail(any())).thenThrow(new IllegalStateException("No candidates"));
+
+		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		assertNothingSaved();
+	}
+
+	@Test
+	void returnsBadGatewayWhenReplyCannotBeParsed() throws Exception {
+		when(smartMailService.generateEmail(any())).thenReturn(null);
+
+		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		assertNothingSaved();
+	}
+
+	@Test
+	void returnsBadGatewayWhenSubjectOrBodyIsMissing() throws Exception {
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", null), email(null, "Body"));
+
+		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		assertNothingSaved();
+	}
+
+	private ResultActions send(String request) throws Exception {
+		return mockMvc.perform(post("/v2/mail").contentType(MediaType.APPLICATION_JSON).content(request));
+	}
+
+	private SmartMailRequest requestSentToV1() throws Exception {
+		ArgumentCaptor<SmartMailRequest> captor = ArgumentCaptor.forClass(SmartMailRequest.class);
+		verify(smartMailService).generateEmail(captor.capture());
+		return captor.getValue();
+	}
+
+	private void assertNothingSaved() {
+		assertThat(savedEmailRepository.count()).isZero();
+	}
+
+	private static EmailResponse email(String subject, String body) {
+		EmailResponse email = new EmailResponse();
+		email.setSubject(subject);
+		email.setBody(body);
+		return email;
+	}
+
+}
