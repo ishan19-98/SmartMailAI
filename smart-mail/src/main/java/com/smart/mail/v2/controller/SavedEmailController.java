@@ -1,6 +1,7 @@
 package com.smart.mail.v2.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,6 +37,11 @@ public class SavedEmailController {
 	public SavedEmailPageResponse getSavedEmails(
 			@RequestParam(defaultValue = "0") @Min(0) @Max(Integer.MAX_VALUE / SavedEmailService.PAGE_SIZE) int page) {
 		return savedEmailService.getSavedEmails(page);
+	}
+
+	@GetMapping("{id}")
+	public SavedEmailResponse getSavedEmail(@PathVariable Long id) {
+		return savedEmailService.getSavedEmail(id);
 	}
 
 }

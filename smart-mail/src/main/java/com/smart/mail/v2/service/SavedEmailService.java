@@ -13,6 +13,7 @@ import com.smart.mail.v2.domain.SavedEmail;
 import com.smart.mail.v2.domain.SavedEmailPageResponse;
 import com.smart.mail.v2.domain.SavedEmailResponse;
 import com.smart.mail.v2.exception.EmailGenerationException;
+import com.smart.mail.v2.exception.SavedEmailNotFoundException;
 import com.smart.mail.v2.repository.SavedEmailRepository;
 
 @Service
@@ -45,6 +46,11 @@ public class SavedEmailService {
 
 	public SavedEmailPageResponse getSavedEmails(int page) {
 		return new SavedEmailPageResponse(savedEmailRepository.findAll(PageRequest.of(page, PAGE_SIZE, NEWEST_FIRST)));
+	}
+
+	public SavedEmailResponse getSavedEmail(Long id) {
+		return savedEmailRepository.findById(id).map(SavedEmailResponse::new)
+				.orElseThrow(() -> new SavedEmailNotFoundException(id));
 	}
 
 	private EmailResponse generate(GenerateEmailRequest request) {

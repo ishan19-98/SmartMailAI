@@ -46,6 +46,11 @@ public class GlobalExceptionHandler {
 		return invalidParameter(e.getName());
 	}
 
+	@ExceptionHandler(SavedEmailNotFoundException.class)
+	public ProblemDetail handleSavedEmailNotFound(SavedEmailNotFoundException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+	}
+
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Request body is missing or is not valid JSON");
