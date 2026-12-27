@@ -118,10 +118,29 @@ class SavedEmailControllerTest {
 	}
 
 	@Test
+	void namesEveryInvalidField() throws Exception {
+		send("{\"senderName\": \"Asha\"}").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Request has invalid fields"))
+				.andExpect(jsonPath("$.errors.length()").value(2))
+				.andExpect(jsonPath("$.errors.receiverName").value("receiverName is required"))
+				.andExpect(jsonPath("$.errors.context").value("context is required"));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "{ not json" })
+	void rejectsUnreadableBody(String request) throws Exception {
+		send(request).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Request body is missing or is not valid JSON"));
+
+		verifyNoInteractions(smartMailService);
+		assertNothingSaved();
+	}
+
+	@Test
 	void returnsBadGatewayWhenGeminiFails() throws Exception {
 		when(smartMailService.generateEmail(any())).thenThrow(new GeminiResponseException("Gemini failed"));
 
-		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		expectBadGateway(send(VALID_REQUEST));
 		assertNothingSaved();
 	}
 
@@ -129,7 +148,7 @@ class SavedEmailControllerTest {
 	void returnsBadGatewayWhenV1ThrowsRuntimeException() throws Exception {
 		when(smartMailService.generateEmail(any())).thenThrow(new IllegalStateException("No candidates"));
 
-		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		expectBadGateway(send(VALID_REQUEST));
 		assertNothingSaved();
 	}
 
@@ -137,7 +156,7 @@ class SavedEmailControllerTest {
 	void returnsBadGatewayWhenReplyCannotBeParsed() throws Exception {
 		when(smartMailService.generateEmail(any())).thenReturn(null);
 
-		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		expectBadGateway(send(VALID_REQUEST));
 		assertNothingSaved();
 	}
 
@@ -145,13 +164,19 @@ class SavedEmailControllerTest {
 	void returnsBadGatewayWhenSubjectOrBodyIsMissing() throws Exception {
 		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", null), email(null, "Body"));
 
-		send(VALID_REQUEST).andExpect(status().isBadGateway());
-		send(VALID_REQUEST).andExpect(status().isBadGateway());
+		expectBadGateway(send(VALID_REQUEST));
+		expectBadGateway(send(VALID_REQUEST));
 		assertNothingSaved();
 	}
 
 	private ResultActions send(String request) throws Exception {
 		return mockMvc.perform(post("/v2/mail").contentType(MediaType.APPLICATION_JSON).content(request));
+	}
+
+	private void expectBadGateway(ResultActions response) throws Exception {
+		response.andExpect(status().isBadGateway())
+				.andExpect(jsonPath("$.status").value(502))
+				.andExpect(jsonPath("$.detail").value("Unable to generate email. Please try again."));
 	}
 
 	private SmartMailRequest requestSentToV1() throws Exception {

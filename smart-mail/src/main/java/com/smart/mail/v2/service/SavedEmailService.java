@@ -1,10 +1,6 @@
 package com.smart.mail.v2.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.smart.mail.domain.EmailResponse;
 import com.smart.mail.domain.SmartMailRequest;
@@ -13,12 +9,11 @@ import com.smart.mail.service.exceptionhandling.GeminiResponseException;
 import com.smart.mail.v2.domain.GenerateEmailRequest;
 import com.smart.mail.v2.domain.SavedEmail;
 import com.smart.mail.v2.domain.SavedEmailResponse;
+import com.smart.mail.v2.exception.EmailGenerationException;
 import com.smart.mail.v2.repository.SavedEmailRepository;
 
 @Service
 public class SavedEmailService {
-
-	private static final Logger logger = LoggerFactory.getLogger(SavedEmailService.class);
 
 	private final SmartMailService smartMailService;
 
@@ -46,14 +41,12 @@ public class SavedEmailService {
 			generated = smartMailService.generateEmail(toV1Request(request));
 		} catch (GeminiResponseException | RuntimeException e) {
 			// v1 also throws runtime exceptions, for example when Gemini is unreachable or returns no candidates
-			logger.error("Email generation failed", e);
-			throw generationFailed();
+			throw new EmailGenerationException("Call to Gemini failed", e);
 		}
 
 		// v1 returns null when it cannot parse Gemini's reply
 		if (generated == null || isBlank(generated.getSubject()) || isBlank(generated.getBody())) {
-			logger.error("Gemini reply had no usable subject or body");
-			throw generationFailed();
+			throw new EmailGenerationException("Gemini reply had no usable subject or body");
 		}
 		return generated;
 	}
@@ -75,10 +68,6 @@ public class SavedEmailService {
 
 	private boolean isBlank(String value) {
 		return value == null || value.isBlank();
-	}
-
-	private ResponseStatusException generationFailed() {
-		return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to generate email");
 	}
 
 }
