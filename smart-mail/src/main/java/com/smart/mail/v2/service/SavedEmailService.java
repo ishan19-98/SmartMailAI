@@ -1,5 +1,7 @@
 package com.smart.mail.v2.service;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.smart.mail.domain.EmailResponse;
@@ -8,12 +10,18 @@ import com.smart.mail.service.SmartMailService;
 import com.smart.mail.service.exceptionhandling.GeminiResponseException;
 import com.smart.mail.v2.domain.GenerateEmailRequest;
 import com.smart.mail.v2.domain.SavedEmail;
+import com.smart.mail.v2.domain.SavedEmailPageResponse;
 import com.smart.mail.v2.domain.SavedEmailResponse;
 import com.smart.mail.v2.exception.EmailGenerationException;
 import com.smart.mail.v2.repository.SavedEmailRepository;
 
 @Service
 public class SavedEmailService {
+
+	public static final int PAGE_SIZE = 5;
+
+	// id decides the order of emails saved at the same instant
+	private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
 	private final SmartMailService smartMailService;
 
@@ -33,6 +41,10 @@ public class SavedEmailService {
 		savedEmail.setTone(request.getTone());
 
 		return new SavedEmailResponse(savedEmailRepository.save(savedEmail));
+	}
+
+	public SavedEmailPageResponse getSavedEmails(int page) {
+		return new SavedEmailPageResponse(savedEmailRepository.findAll(PageRequest.of(page, PAGE_SIZE, NEWEST_FIRST)));
 	}
 
 	private EmailResponse generate(GenerateEmailRequest request) {
