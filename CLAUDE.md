@@ -13,6 +13,7 @@ Backend, from `smart-mail/` (use `.\mvnw.cmd` in PowerShell):
 
 ```
 ./mvnw spring-boot:run                                              # port 8080
+./mvnw spring-boot:run "-Dspring-boot.run.profiles=local"           # same, plus the H2 console at /h2-console
 ./mvnw clean package
 ./mvnw test
 ./mvnw test -Dtest=SmartMailControllerTest                          # one class
