@@ -147,6 +147,26 @@ class SavedEmailControllerTest {
 	}
 
 	@Test
+	void rejectsSubjectLongerThan1000Characters() throws Exception {
+		send(requestWithSubject("a".repeat(1001))).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.length()").value(1))
+				.andExpect(jsonPath("$.errors.subject").value("subject must be at most 1000 characters"));
+
+		verifyNoInteractions(smartMailService);
+		assertNothingSaved();
+	}
+
+	@Test
+	void acceptsSubjectOf1000Characters() throws Exception {
+		String subject = "a".repeat(1000);
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", "Body"));
+
+		send(requestWithSubject(subject)).andExpect(status().isOk());
+
+		assertThat(requestSentToV1().getSubject()).isEqualTo(subject);
+	}
+
+	@Test
 	void shortensGeneratedSubjectTo255Characters() throws Exception {
 		String shortened = "a".repeat(255);
 		when(smartMailService.generateEmail(any())).thenReturn(email("a".repeat(300), "Body"));
@@ -197,6 +217,10 @@ class SavedEmailControllerTest {
 		expectBadGateway(send(VALID_REQUEST));
 		expectBadGateway(send(VALID_REQUEST));
 		assertNothingSaved();
+	}
+
+	private static String requestWithSubject(String subject) {
+		return VALID_REQUEST.replace("Leave request", subject);
 	}
 
 	private static String requestWithTone(String tone) {

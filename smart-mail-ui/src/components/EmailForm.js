@@ -132,6 +132,7 @@ export default function EmailForm() {
                   className="form-control"
                   id="subject"
                   value={subject}
+                  maxLength={1000}
                   onChange={(e) => setSubject(e.target.value)}
                 />
               </div>

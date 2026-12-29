@@ -11,6 +11,7 @@ public class GenerateEmailRequest {
 	@NotBlank(message = "receiverName is required")
 	private String receiverName;
 	
+	@Size(max = 1000, message = "subject must be at most 1000 characters")
 	private String subject;
 
 	@NotBlank(message = "context is required")
