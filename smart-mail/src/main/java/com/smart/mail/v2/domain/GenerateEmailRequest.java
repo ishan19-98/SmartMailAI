@@ -1,6 +1,7 @@
 package com.smart.mail.v2.domain;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public class GenerateEmailRequest {
 
@@ -15,6 +16,7 @@ public class GenerateEmailRequest {
 	@NotBlank(message = "context is required")
 	private String context;
 
+	@Size(max = 255, message = "tone must be at most 255 characters")
 	private String tone;
 
 	public String getSenderName() {

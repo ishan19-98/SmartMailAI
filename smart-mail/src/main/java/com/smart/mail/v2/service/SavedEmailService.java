@@ -21,6 +21,9 @@ public class SavedEmailService {
 
 	public static final int PAGE_SIZE = 5;
 
+	// Matches the default length of the subject column
+	private static final int MAX_SUBJECT_LENGTH = 255;
+
 	// id decides the order of emails saved at the same instant
 	private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
@@ -37,7 +40,7 @@ public class SavedEmailService {
 		EmailResponse generated = generate(request);
 
 		SavedEmail savedEmail = new SavedEmail();
-		savedEmail.setSubject(generated.getSubject());
+		savedEmail.setSubject(shortenSubject(generated.getSubject()));
 		savedEmail.setBody(generated.getBody());
 		savedEmail.setTone(request.getTone());
 
@@ -67,6 +70,11 @@ public class SavedEmailService {
 			throw new EmailGenerationException("Gemini reply had no usable subject or body");
 		}
 		return generated;
+	}
+
+	// The user cannot correct a subject Gemini wrote, so shorten it instead of losing the email
+	private String shortenSubject(String subject) {
+		return subject.length() <= MAX_SUBJECT_LENGTH ? subject : subject.substring(0, MAX_SUBJECT_LENGTH);
 	}
 
 	private SmartMailRequest toV1Request(GenerateEmailRequest request) {

@@ -126,6 +126,36 @@ class SavedEmailControllerTest {
 				.andExpect(jsonPath("$.errors.context").value("context is required"));
 	}
 
+	@Test
+	void rejectsToneLongerThan255Characters() throws Exception {
+		send(requestWithTone("a".repeat(256))).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.length()").value(1))
+				.andExpect(jsonPath("$.errors.tone").value("tone must be at most 255 characters"));
+
+		verifyNoInteractions(smartMailService);
+		assertNothingSaved();
+	}
+
+	@Test
+	void savesToneOf255Characters() throws Exception {
+		String tone = "a".repeat(255);
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", "Body"));
+
+		send(requestWithTone(tone)).andExpect(status().isOk()).andExpect(jsonPath("$.tone").value(tone));
+
+		assertThat(savedEmailRepository.findAll()).extracting(SavedEmail::getTone).containsExactly(tone);
+	}
+
+	@Test
+	void shortensGeneratedSubjectTo255Characters() throws Exception {
+		String shortened = "a".repeat(255);
+		when(smartMailService.generateEmail(any())).thenReturn(email("a".repeat(300), "Body"));
+
+		send(VALID_REQUEST).andExpect(status().isOk()).andExpect(jsonPath("$.subject").value(shortened));
+
+		assertThat(savedEmailRepository.findAll()).extracting(SavedEmail::getSubject).containsExactly(shortened);
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "", "{ not json" })
 	void rejectsUnreadableBody(String request) throws Exception {
@@ -167,6 +197,10 @@ class SavedEmailControllerTest {
 		expectBadGateway(send(VALID_REQUEST));
 		expectBadGateway(send(VALID_REQUEST));
 		assertNothingSaved();
+	}
+
+	private static String requestWithTone(String tone) {
+		return VALID_REQUEST.replace("Formal", tone);
 	}
 
 	private ResultActions send(String request) throws Exception {
