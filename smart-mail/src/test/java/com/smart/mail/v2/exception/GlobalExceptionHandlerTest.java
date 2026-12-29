@@ -85,6 +85,14 @@ class GlobalExceptionHandlerTest {
 		assertThat(problem.getProperties()).isNull();
 	}
 
+	@Test
+	void explainsThatTheEmailIsTooLong() {
+		ProblemDetail problem = handler.handleEmailTooLong(new EmailTooLongException(100_001, 100_000));
+
+		assertProblem(problem, 502, "The generated email is too long to save. Please ask for a shorter email.");
+		assertThat(problem.getProperties()).isNull();
+	}
+
 	private static MethodArgumentTypeMismatchException typeMismatch(String name) {
 		return new MethodArgumentTypeMismatchException("abc", Long.class, name, mock(MethodParameter.class),
 				new NumberFormatException());

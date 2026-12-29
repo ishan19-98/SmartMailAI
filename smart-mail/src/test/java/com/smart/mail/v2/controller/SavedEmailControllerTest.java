@@ -167,6 +167,47 @@ class SavedEmailControllerTest {
 	}
 
 	@Test
+	void rejectsContextLongerThan10000Characters() throws Exception {
+		send(requestWithContext("a".repeat(10_001))).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.length()").value(1))
+				.andExpect(jsonPath("$.errors.context").value("context must be at most 10000 characters"));
+
+		verifyNoInteractions(smartMailService);
+		assertNothingSaved();
+	}
+
+	@Test
+	void acceptsContextOf10000Characters() throws Exception {
+		String context = "a".repeat(10_000);
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", "Body"));
+
+		send(requestWithContext(context)).andExpect(status().isOk());
+
+		assertThat(requestSentToV1().getContext()).isEqualTo(context);
+	}
+
+	@Test
+	void savesGeneratedBodyOf100000Characters() throws Exception {
+		String body = "a".repeat(100_000);
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", body));
+
+		send(VALID_REQUEST).andExpect(status().isOk()).andExpect(jsonPath("$.body").value(body));
+
+		assertThat(savedEmailRepository.findAll()).extracting(SavedEmail::getBody).containsExactly(body);
+	}
+
+	@Test
+	void explainsWhenGeneratedBodyIsTooLongToSave() throws Exception {
+		when(smartMailService.generateEmail(any())).thenReturn(email("Subject", "a".repeat(100_001)));
+
+		send(VALID_REQUEST).andExpect(status().isBadGateway())
+				.andExpect(jsonPath("$.status").value(502))
+				.andExpect(jsonPath("$.detail")
+						.value("The generated email is too long to save. Please ask for a shorter email."));
+		assertNothingSaved();
+	}
+
+	@Test
 	void shortensGeneratedSubjectTo255Characters() throws Exception {
 		String shortened = "a".repeat(255);
 		when(smartMailService.generateEmail(any())).thenReturn(email("a".repeat(300), "Body"));
@@ -221,6 +262,10 @@ class SavedEmailControllerTest {
 
 	private static String requestWithSubject(String subject) {
 		return VALID_REQUEST.replace("Leave request", subject);
+	}
+
+	private static String requestWithContext(String context) {
+		return VALID_REQUEST.replace("Two days off next week", context);
 	}
 
 	private static String requestWithTone(String tone) {

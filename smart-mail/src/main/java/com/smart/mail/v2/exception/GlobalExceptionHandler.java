@@ -62,6 +62,13 @@ public class GlobalExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "Unable to generate email. Please try again.");
 	}
 
+	@ExceptionHandler(EmailTooLongException.class)
+	public ProblemDetail handleEmailTooLong(EmailTooLongException e) {
+		logger.warn("Generated email was not saved: {}", e.getMessage());
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+				"The generated email is too long to save. Please ask for a shorter email.");
+	}
+
 	private ProblemDetail invalidParameter(String name) {
 		String message = name.equals("page")
 				? "page must be a whole number from 0 to " + Integer.MAX_VALUE / SavedEmailService.PAGE_SIZE

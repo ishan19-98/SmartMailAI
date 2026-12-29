@@ -12,6 +12,8 @@ import jakarta.persistence.PrePersist;
 @Entity
 public class SavedEmail {
 
+	public static final int MAX_BODY_LENGTH = 100_000;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -19,7 +21,7 @@ public class SavedEmail {
 	private String subject;
 
 	// Generated emails can be longer than the default 255 characters
-	@Column(length = 100_000)
+	@Column(length = MAX_BODY_LENGTH)
 	private String body;
 
 	private String tone;

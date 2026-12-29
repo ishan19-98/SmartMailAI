@@ -47,6 +47,7 @@ import com.smart.mail.v2.domain.SavedEmail;
 import com.smart.mail.v2.domain.SavedEmailPageResponse;
 import com.smart.mail.v2.domain.SavedEmailResponse;
 import com.smart.mail.v2.exception.EmailGenerationException;
+import com.smart.mail.v2.exception.EmailTooLongException;
 import com.smart.mail.v2.exception.SavedEmailNotFoundException;
 import com.smart.mail.v2.repository.SavedEmailRepository;
 
@@ -162,6 +163,17 @@ class SavedEmailServiceTest {
 		assertThatThrownBy(() -> savedEmailService.generateAndSave(request("Leave request", "Formal")))
 				.isInstanceOf(EmailGenerationException.class)
 				.hasMessage("Gemini reply had no usable subject or body");
+		verifyNoInteractions(savedEmailRepository);
+	}
+
+	@Test
+	void failsWithoutSavingWhenTheBodyIsTooLong() {
+		String geminiText = "{\"subject\": \"Subject\", \"body\": \"" + "a".repeat(100_001) + "\"}";
+		expectGeminiCall().andRespond(withSuccess(geminiReply(geminiText), MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> savedEmailService.generateAndSave(request("Leave request", "Formal")))
+				.isInstanceOf(EmailTooLongException.class)
+				.hasMessage("Generated body has 100001 characters, but at most 100000 can be saved");
 		verifyNoInteractions(savedEmailRepository);
 	}
 

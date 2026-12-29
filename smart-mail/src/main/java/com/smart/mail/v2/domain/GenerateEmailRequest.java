@@ -15,6 +15,7 @@ public class GenerateEmailRequest {
 	private String subject;
 
 	@NotBlank(message = "context is required")
+	@Size(max = 10_000, message = "context must be at most 10000 characters")
 	private String context;
 
 	@Size(max = 255, message = "tone must be at most 255 characters")

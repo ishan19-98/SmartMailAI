@@ -13,6 +13,7 @@ import com.smart.mail.v2.domain.SavedEmail;
 import com.smart.mail.v2.domain.SavedEmailPageResponse;
 import com.smart.mail.v2.domain.SavedEmailResponse;
 import com.smart.mail.v2.exception.EmailGenerationException;
+import com.smart.mail.v2.exception.EmailTooLongException;
 import com.smart.mail.v2.exception.SavedEmailNotFoundException;
 import com.smart.mail.v2.repository.SavedEmailRepository;
 
@@ -38,6 +39,7 @@ public class SavedEmailService {
 
 	public SavedEmailResponse generateAndSave(GenerateEmailRequest request) {
 		EmailResponse generated = generate(request);
+		checkBodyFits(generated.getBody());
 
 		SavedEmail savedEmail = new SavedEmail();
 		savedEmail.setSubject(shortenSubject(generated.getSubject()));
@@ -70,6 +72,13 @@ public class SavedEmailService {
 			throw new EmailGenerationException("Gemini reply had no usable subject or body");
 		}
 		return generated;
+	}
+
+	// A shortened body would be an incomplete email, so reject it instead
+	private void checkBodyFits(String body) {
+		if (body.length() > SavedEmail.MAX_BODY_LENGTH) {
+			throw new EmailTooLongException(body.length(), SavedEmail.MAX_BODY_LENGTH);
+		}
 	}
 
 	// The user cannot correct a subject Gemini wrote, so shorten it instead of losing the email
