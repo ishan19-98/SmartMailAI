@@ -1,4 +1,4 @@
-package com.smart.note;
+package com.smart.mail;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

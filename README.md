@@ -1,6 +1,6 @@
 # 📧 SmartMailAI - AI-Powered Email Generator
 
-An intelligent backend application built using **Java**,**React**  and **Spring Boot** that generates professional, well-structured emails from minimal user input by leveraging the capabilities of **Google Gemini AI API**.
+An intelligent backend application built using **Java**,**React**, **Spring Boot** and **Claude Code**  that generates professional, well-structured emails from minimal user input by leveraging the capabilities of **Google Gemini AI API**.
 
 -----
 
