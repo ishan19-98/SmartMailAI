@@ -1,0 +1,24 @@
+# Secrets: pass these when the container starts, never bake them into the image
+.env
+.env.*
+
+# Local H2 database
+data/
+
+# Build output
+target/
+
+# Git, IDE and tooling
+.git
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+.claude/
+*.iml
+
+# Not needed to build the image
+Dockerfile
+.dockerignore
+*.md
+*.log

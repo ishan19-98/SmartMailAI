@@ -1,0 +1,42 @@
+# Runs the whole app: docker compose up --build
+# Needs smart-mail/.env with the Gemini API key (copy smart-mail/.env.example)
+name: smartmailai
+
+services:
+  # Spring Boot backend. nginx in the frontend reaches it by this service name.
+  smart-mail:
+    build: ./smart-mail
+    image: smart-mail
+    env_file: ./smart-mail/.env
+    ports:
+      # Only for calling the API directly from this computer; the frontend does not need it
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - smart-mail-data:/app/data
+    healthcheck:
+      # Lists one saved email, so it checks both the web server and the database
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/v2/mail?size=1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+    restart: unless-stopped
+
+  # React app served by nginx, which forwards /api to the backend
+  smart-mail-ui:
+    build: ./smart-mail-ui
+    image: smart-mail-ui
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      smart-mail:
+        condition: service_healthy
+        # Restart nginx when Compose recreates the backend, so it picks up the new address
+        restart: true
+    restart: unless-stopped
+
+volumes:
+  # H2 database with the saved emails. Fixed name, so "docker run -v smart-mail-data:..." uses the same one.
+  smart-mail-data:
+    name: smart-mail-data
