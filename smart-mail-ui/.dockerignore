@@ -1,0 +1,22 @@
+# Local settings: the API address is set by a build argument in the Dockerfile
+.env
+.env.*
+
+# Installed and built inside the image
+node_modules/
+build/
+coverage/
+
+# Git, IDE and tooling
+.git
+.gitignore
+.idea/
+.vscode/
+.claude/
+
+# Not needed to build the image (nginx.conf is needed, so it is not listed)
+Dockerfile
+.dockerignore
+*.md
+*.log
+.DS_Store
