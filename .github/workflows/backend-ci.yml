@@ -1,0 +1,56 @@
+name: Backend CI
+
+on:
+  # Every pull request to main. There is no "paths" filter on purpose: once these checks
+  # are required, a pull request that skips them could never be merged.
+  pull_request:
+    branches: [main]
+  # Also check main itself after a merge
+  push:
+    branches: [main]
+
+# The jobs only need to read the code
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the older run that is still going
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: smart-mail
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: smart-mail/pom.xml
+
+      # Needs no Gemini API key: the tests use a dummy key and an in-memory database.
+      # "sh" is needed because mvnw is not marked as executable in Git.
+      - name: Run tests
+        run: sh ./mvnw -B -ntp test
+
+  docker:
+    name: Backend Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # Only checks that the image builds; it is not pushed anywhere
+      - name: Build the image
+        run: docker build -t smart-mail ./smart-mail
